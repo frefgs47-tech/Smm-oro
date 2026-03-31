@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DSTV Panel - User Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+        /* --- Theme Variables (Light & Dark Mode Support) --- */
+        :root {
+            --primary: #1A2980;
+            --secondary: #26D0CE;
+            --gradient: linear-gradient(135deg, #1A2980 0%, #26D0CE 100%);
+            
+            /* Light Mode Default */
+            --bg-body: #f3f4f6;
+            --bg-card: #ffffff;
+            --bg-input: #f9fafb;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --border: #e5e7eb;
+            --shadow: 0 10px 30px rgba(0,0,0,0.08);
+            --header-bg: rgba(255, 255, 255, 0.95);
+        }
+
+        .dark-mode {
+            --bg-body: #0f172a;
+            --bg-card: #1e293b;
+            --bg-input: #0f172a;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --shadow: 0 10px 30px rgba(0,0,0,0.4);
+            --header-bg: rgba(30, 41, 59, 0.95);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; transition: background-color 0.3s, color 0.3s; }
+        body { background-color: var(--bg-body); color: var(--text-main); min-height: 100vh; overflow-x: hidden; }
+
+        /* --- Scrollbar --- */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--secondary); border-radius: 10px; }
+
+        /* --- Loading Overlay --- */
+        .loading-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-body); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 9999; opacity: 1; transition: 0.3s ease; }
+        .loading-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+        .loader { width: 50px; height: 50px; border: 4px solid var(--border); border-top-color: var(--secondary); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text { margin-top: 15px; font-weight: 600; color: var(--text-main); }
+
+        /* --- Toast Notification --- */
+        .toast-container { position: fixed; top: 20px; right: 20px; z-index: 10000; }
+        .toast { background: var(--bg-card); padding: 15px 20px; border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 10px; display: flex; align-items: center; gap: 12px; min-width: 280px; animation: slideIn 0.3s ease; border-left: 4px solid var(--secondary); color: var(--text-main); }
+        .toast.error { border-left-color: #ef4444; } .toast.success { border-left-color: #10b981; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* --- Authentication Portal (Redesigned) --- */
+        .auth-container { display: none; min-height: 100vh; background: var(--bg-body); justify-content: center; align-items: center; padding: 20px; position: relative; overflow: hidden; }
+        .auth-container::before { content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: radial-gradient(circle, rgba(38, 208, 206, 0.1) 0%, transparent 50%); z-index: 0; }
+        .auth-container.active { display: flex; }
+        
+        .auth-box { background: var(--bg-card); border-radius: 24px; padding: 40px; box-shadow: var(--shadow); width: 100%; max-width: 420px; z-index: 1; border: 1px solid var(--border); }
+        .auth-header { text-align: center; margin-bottom: 30px; }
+        .auth-logo { width: 50px; height: 50px; background: var(--gradient); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-size: 24px; margin: 0 auto 15px; }
+        .auth-header h1 { font-size: 24px; font-weight: 800; color: var(--text-main); margin-bottom: 5px; }
+        .auth-header p { font-size: 14px; color: var(--text-muted); font-weight: 500; }
+
+        .auth-form { display: none; animation: fadeIn 0.4s ease; }
+        .auth-form.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .input-group { margin-bottom: 20px; }
+        .input-group label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+        .input-with-icon { position: relative; }
+        .input-with-icon i { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+        .input-with-icon input { width: 100%; padding: 14px 15px 14px 45px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-input); color: var(--text-main); font-size: 14px; outline: none; transition: 0.3s; }
+        .input-with-icon input:focus { border-color: var(--secondary); box-shadow: 0 0 0 3px rgba(38, 208, 206, 0.1); background: var(--bg-card); }
+
+        .btn-main { width: 100%; padding: 14px; background: var(--gradient); color: white; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; transition: 0.3s; box-shadow: 0 4px 15px rgba(26, 41, 128, 0.2); }
+        .btn-main:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(26, 41, 128, 0.3); }
+        
+        .auth-switch { text-align: center; margin-top: 25px; font-size: 13px; color: var(--text-muted); }
+        .auth-switch span { color: var(--secondary); font-weight: 600; cursor: pointer; margin-left: 5px; }
+        .auth-switch span:hover { text-decoration: underline; }
+        .error-msg { color: #ef4444; font-size: 12px; margin-top: 10px; text-align: center; display: none; background: rgba(239, 68, 68, 0.1); padding: 10px; border-radius: 8px; font-weight: 500; }
+
+        /* --- Dashboard Layout --- */
+        .dashboard { display: none; height: 100vh; overflow: hidden; }
+        .dashboard.active { display: flex; }
+
+        /* Sidebar */
+        .sidebar { width: 260px; background: var(--bg-card); border-right: 1px solid var(--border); display: flex; flex-direction: column; transition: 0.3s; z-index: 100; }
+        .sidebar-header { padding: 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); }
+        .sidebar-header .logo-icon { background: var(--gradient); color: white; width: 35px; height: 35px; border-radius: 8px; display: flex; justify-content: center; align-items: center; font-size: 16px; }
+        .sidebar-header h2 { font-size: 18px; font-weight: 800; color: var(--text-main); }
+        
+        .nav-menu { flex: 1; padding: 20px 15px; overflow-y: auto; }
+        .nav-item { padding: 12px 15px; margin-bottom: 8px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 500; color: var(--text-muted); transition: 0.2s; }
+        .nav-item:hover { background: var(--bg-input); color: var(--secondary); }
+        .nav-item.active { background: var(--gradient); color: white; box-shadow: 0 4px 10px rgba(38, 208, 206, 0.3); }
+        .nav-item i { width: 20px; text-align: center; font-size: 16px; }
+
+        /* Main Content */
+        .main-wrapper { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .top-header { background: var(--header-bg); backdrop-filter: blur(10px); padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); z-index: 10; }
+        .header-actions { display: flex; align-items: center; gap: 15px; }
+        
+        /* Toggle & Balance */
+        .theme-toggle { background: transparent; border: 1px solid var(--border); color: var(--text-main); width: 40px; height: 40px; border-radius: 50%; display: flex; justify-content: center; align-items: center; cursor: pointer; font-size: 16px; transition: 0.3s; }
+        .theme-toggle:hover { background: var(--bg-input); color: var(--secondary); }
+        .balance-chip { background: var(--bg-card); border: 1px solid var(--border); padding: 8px 16px; border-radius: 20px; display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; color: var(--text-main); box-shadow: var(--shadow); }
+        .balance-chip i { color: #10b981; }
+        .menu-toggle { display: none; background: transparent; border: none; font-size: 20px; color: var(--text-main); cursor: pointer; }
+
+        .content-area { flex: 1; padding: 30px; overflow-y: auto; }
+        .content-section { display: none; animation: fadeIn 0.4s ease; }
+        .content-section.active { display: block; }
+        .section-title { font-size: 22px; font-weight: 800; color: var(--text-main); margin-bottom: 25px; display: flex; align-items: center; gap: 10px; }
+
+        /* Banner for Banned User */
+        .banned-banner { background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; border-left: 4px solid #ef4444; color: #ef4444; padding: 15px 20px; border-radius: 10px; margin-bottom: 25px; display: none; align-items: center; gap: 15px; font-weight: 600; font-size: 14px; }
+        .banned-banner i { font-size: 24px; }
+
+        /* Cards & Forms */
+        .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 25px; margin-bottom: 25px; box-shadow: var(--shadow); }
+        .form-select, .form-input { width: 100%; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-input); color: var(--text-main); font-size: 14px; outline: none; font-family: inherit; transition: 0.3s;}
+        .form-select:focus, .form-input:focus { border-color: var(--secondary); }
+
+        /* Package Details */
+        .service-details { background: var(--bg-input); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin: 20px 0; border-left: 4px solid var(--secondary); }
+        .srv-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .srv-name { font-weight: 700; color: var(--text-main); font-size: 16px; }
+        .srv-price { font-weight: 800; color: var(--secondary); font-size: 18px; }
+        .srv-desc { font-size: 13px; color: var(--text-muted); white-space: pre-line; margin-bottom: 15px; line-height: 1.5; }
+        .srv-limits { display: flex; gap: 20px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+
+        .price-display { background: var(--gradient); color: white; padding: 20px; border-radius: 12px; text-align: center; margin: 20px 0; }
+        .price-display span { display: block; font-size: 32px; font-weight: 800; margin-top: 5px; }
+
+        /* Tables */
+        .table-responsive { overflow-x: auto; }
+        .data-table { width: 100%; border-collapse: collapse; min-width: 700px; }
+        .data-table th { background: var(--bg-input); padding: 12px 15px; text-align: left; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; border-bottom: 1px solid var(--border); }
+        .data-table td { padding: 15px; border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 500; color: var(--text-main); }
+        .badge { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+        .badge-pending { background: rgba(245, 158, 11, 0.1); color: #d97706; }
+        .badge-processing { background: rgba(59, 130, 246, 0.1); color: #3b82f6; }
+        .badge-completed { background: rgba(16, 185, 129, 0.1); color: #10b981; }
+        .badge-canceled { background: rgba(239, 68, 68, 0.1); color: #ef4444; }
+
+        /* QR & Profile */
+        .qr-box { text-align: center; padding: 20px; background: var(--bg-input); border: 2px dashed var(--border); border-radius: 16px; margin-bottom: 20px; }
+        .qr-box img { max-width: 200px; border-radius: 10px; margin: 10px 0; border: 4px solid white; box-shadow: var(--shadow); }
+        
+        .profile-header { text-align: center; padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+        .profile-avatar { width: 70px; height: 70px; background: var(--gradient); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 28px; margin: 0 auto 15px; }
+        .profile-row { display: flex; justify-content: space-between; padding: 10px 0; font-size: 14px; font-weight: 500; color: var(--text-muted); border-bottom: 1px solid var(--bg-input); }
+        .profile-row span:last-child { color: var(--text-main); font-weight: 600; }
+
+        @media (max-width: 768px) {
+            .sidebar { position: fixed; left: -260px; height: 100vh; }
+            .sidebar.active { left: 0; box-shadow: 10px 0 30px rgba(0,0,0,0.5); }
+            .menu-toggle { display: block; }
+            .content-area { padding: 15px; }
+            .card { padding: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loader"></div>
+        <div class="loading-text" id="loadingText">Connecting...</div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Auth Portal (Redesigned) -->
+    <div class="auth-container" id="authContainer">
+        <div class="auth-box">
+            <div class="auth-header">
+                <div class="auth-logo"><i class="fas fa-rocket"></i></div>
+                <h1 id="authTitle">Welcome Back</h1>
+                <p id="authSubtitle">Sign in to your DSTV account</p>
+            </div>
+
+            <!-- Login Form -->
+            <form class="auth-form active" id="loginForm" onsubmit="handleLogin(event)">
+                <div class="input-group">
+                    <label>Email Address</label>
+                    <div class="input-with-icon">
+                        <i class="fas fa-envelope"></i>
+                        <input type="email" id="loginEmail" placeholder="name@example.com" required>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>Password</label>
+                    <div class="input-with-icon">
+                        <i class="fas fa-lock"></i>
+                        <input type="password" id="loginPassword" placeholder="••••••••" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn-main" id="loginBtn">Sign In</button>
+                <div class="error-msg" id="loginError"></div>
+                <div class="auth-switch">Don't have an account? <span onclick="toggleAuthMode()">Sign Up</span></div>
+            </form>
+
+            <!-- Signup Form -->
+            <form class="auth-form" id="signupForm" onsubmit="handleSignup(event)">
+                <div class="input-group">
+                    <label>Full Name</label>
+                    <div class="input-with-icon">
+                        <i class="fas fa-user"></i>
+                        <input type="text" id="signupName" placeholder="John Doe" required>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>Email Address</label>
+                    <div class="input-with-icon">
+                        <i class="fas fa-envelope"></i>
+                        <input type="email" id="signupEmail" placeholder="name@example.com" required>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>Create Password</label>
+                    <div class="input-with-icon">
+                        <i class="fas fa-lock"></i>
+                        <input type="password" id="signupPassword" placeholder="Min 6 characters" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn-main" id="signupBtn">Create Account</button>
+                <div class="error-msg" id="signupError"></div>
+                <div class="auth-switch">Already have an account? <span onclick="toggleAuthMode()">Sign In</span></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div class="dashboard" id="dashboard">
+        
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="logo-icon"><i class="fas fa-crown"></i></div>
+                <h2>DSTV Panel</h2>
+            </div>
+            <div class="nav-menu">
+                <div class="nav-item active" onclick="switchSection('newOrder')"><i class="fas fa-plus-circle"></i> New Order</div>
+                <div class="nav-item" onclick="switchSection('orders')"><i class="fas fa-list"></i> Order History</div>
+                <div class="nav-item" onclick="switchSection('calculator')"><i class="fas fa-calculator"></i> Calculator</div>
+                <div class="nav-item" onclick="switchSection('deposit')"><i class="fas fa-wallet"></i> Add Funds</div>
+                <div class="nav-item" onclick="switchSection('profile')"><i class="fas fa-user"></i> My Profile</div>
+                <div class="nav-item" onclick="switchSection('support')"><i class="fas fa-headset"></i> Support</div>
+            </div>
+            <div style="padding: 20px;">
+                <button class="btn-main" style="background: #ef4444; box-shadow: none;" onclick="handleLogout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+            </div>
+        </aside>
+
+        <!-- Main Wrapper -->
+        <main class="main-wrapper">
+            <!-- Top Header -->
+            <header class="top-header">
+                <div class="header-actions">
+                    <button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+                    <div class="balance-chip"><i class="fas fa-coins"></i> ₹<span id="userBalance">0.00</span></div>
+                </div>
+                <div class="header-actions">
+                    <button class="theme-toggle" onclick="toggleTheme()"><i id="themeIcon" class="fas fa-moon"></i></button>
+                </div>
+            </header>
+
+            <div class="content-area">
+                
+                <!-- Banned Warning Banner -->
+                <div class="banned-banner" id="bannedBanner">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <div>Your account has been restricted by the Administrator. You cannot place orders or deposit funds.</div>
+                </div>
+
+                <!-- New Order Section -->
+                <div class="content-section active" id="newOrderSection">
+                    <h2 class="section-title"><i class="fas fa-plus-circle"></i> Create Order</h2>
+                    <div class="card">
+                        <form onsubmit="handleOrderSubmit(event)">
+                            <div class="input-group">
+                                <label>1. Select Category</label>
+                                <select id="orderCategory" class="form-select" onchange="loadServicesForDropdown('orderService', this.value)" required>
+                                    <option value="">Loading...</option>
+                                </select>
+                            </div>
+                            <div class="input-group">
+                                <label>2. Select Service</label>
+                                <select id="orderService" class="form-select" onchange="displayServiceDetails()" required>
+                                    <option value="">Choose category first</option>
+                                </select>
+                            </div>
+
+                            <div id="packageDisplay" style="display:none;">
+                                <div class="service-details">
+                                    <div class="srv-header">
+                                        <div class="srv-name" id="pkgName">Service Name</div>
+                                        <div class="srv-price">₹<span id="pkgPrice">0</span> <span style="font-size:12px;color:var(--text-muted);font-weight:500;">/ 1k</span></div>
+                                    </div>
+                                    <div class="srv-desc" id="pkgDesc">Description...</div>
+                                    <div class="srv-limits">
+                                        <span><i class="fas fa-arrow-down"></i> Min: <span id="pkgMin">0</span></span>
+                                        <span><i class="fas fa-arrow-up"></i> Max: <span id="pkgMax">0</span></span>
+                                    </div>
+                                </div>
+
+                                <div class="input-group"><label>Link</label><input type="url" class="form-input" id="orderLink" placeholder="Paste target URL" required></div>
+                                <div class="input-group"><label>Quantity</label><input type="number" class="form-input" id="orderQuantity" placeholder="Enter amount" oninput="calculateTotal()" required></div>
+                                
+                                <div class="price-display">
+                                    Total Charge
+                                    <span id="totalCharge">₹0.00</span>
+                                </div>
+                                <button type="submit" class="btn-main" id="orderSubmitBtn">Place Order</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Orders Section -->
+                <div class="content-section" id="ordersSection">
+                    <h2 class="section-title"><i class="fas fa-list"></i> Order History</h2>
+                    <div class="card">
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead><tr><th>ID</th><th>Service</th><th>Link</th><th>Qty</th><th>Charge</th><th>Status</th><th>Date</th></tr></thead>
+                                <tbody id="ordersTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Calculator Section -->
+                <div class="content-section" id="calculatorSection">
+                    <h2 class="section-title"><i class="fas fa-calculator"></i> Price Calculator</h2>
+                    <div class="card">
+                        <div class="input-group"><label>Category</label><select id="calcCategory" class="form-select" onchange="loadServicesForDropdown('calcService', this.value)"></select></div>
+                        <div class="input-group"><label>Service</label><select id="calcService" class="form-select" onchange="updateCalculator()"><option value="">Select category first</option></select></div>
+                        <div class="input-group"><label>Quantity</label><input type="number" class="form-input" id="calcQuantity" oninput="updateCalculator()"></div>
+                        <div class="price-display" id="calcResult" style="display:none;">Estimated Cost<span id="calcTotal">₹0.00</span></div>
+                    </div>
+                </div>
+
+                <!-- Deposit Section -->
+                <div class="content-section" id="depositSection">
+                    <h2 class="section-title"><i class="fas fa-wallet"></i> Add Funds</h2>
+                    <div class="card">
+                        <form onsubmit="handleDeposit(event)">
+                            <div class="qr-box">
+                                <h3 style="font-size: 16px; margin-bottom: 10px;"><i class="fas fa-qrcode"></i> Scan to Pay</h3>
+                                <img id="depositQrImage" src="" alt="QR Code">
+                                <div style="font-size: 12px; color: var(--text-muted);">Minimum Deposit: <b>₹<span id="displayMinDeposit">1</span></b></div>
+                            </div>
+                            <div class="input-group"><label>Transaction ID (UTR)</label><input type="text" class="form-input" id="utrId" required></div>
+                            <div class="input-group"><label>Amount Paid (₹)</label><input type="number" class="form-input" id="depositAmount" required></div>
+                            <button type="submit" class="btn-main" id="depositSubmitBtn">Submit Request</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Profile Section -->
+                <div class="content-section" id="profileSection">
+                    <h2 class="section-title"><i class="fas fa-user"></i> My Profile</h2>
+                    <div class="card" style="max-width: 500px; margin: 0 auto;">
+                        <div class="profile-header">
+                            <div class="profile-avatar"><i class="fas fa-user"></i></div>
+                            <h3 style="font-size: 20px; color: var(--text-main);" id="profileNameDisplay">Name</h3>
+                            <p style="font-size: 13px; color: var(--text-muted);" id="profileEmailDisplay">email</p>
+                        </div>
+                        <div class="profile-row"><span>User ID</span> <span id="profileUidDisplay">...</span></div>
+                        <div class="profile-row"><span>Account Status</span> <span id="profileStatusDisplay" class="badge badge-completed">Active</span></div>
+                        <div class="profile-row"><span>Balance</span> <span id="profileBalanceDisplay" style="color:#10b981;">₹0.00</span></div>
+                        <div class="profile-row"><span>Total Orders</span> <span id="profileOrdersDisplay">0</span></div>
+                        <div class="profile-row"><span>Joined</span> <span id="profileDateDisplay">...</span></div>
+                    </div>
+                </div>
+
+                <!-- Support Section -->
+                <div class="content-section" id="supportSection">
+                    <h2 class="section-title"><i class="fas fa-headset"></i> Support</h2>
+                    <div class="card" style="text-align:center; padding: 40px 20px;">
+                        <i class="fab fa-telegram" style="font-size: 50px; color: #0088cc; margin-bottom: 15px;"></i>
+                        <h3 style="margin-bottom: 10px;">We're here to help!</h3>
+                        <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 25px;">Facing issues? Contact our support team directly on Telegram for instant resolution.</p>
+                        <a href="#" id="supportTelegramLink" target="_blank" class="btn-main" style="display:inline-block; max-width: 200px; text-decoration: none;">Message Support</a>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- UI Scripts (Toggle, Themes, Routing) -->
+    <script>
+        // Theme Toggle Logic
+        function toggleTheme() {
+            document.body.classList.toggle('dark-mode');
+            const isDark = document.body.classList.contains('dark-mode');
+            localStorage.setItem('dstv_theme', isDark ? 'dark' : 'light');
+            document.getElementById('themeIcon').className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+        }
+        if(localStorage.getItem('dstv_theme') === 'dark') { toggleTheme(); }
+
+        // Auth Form Toggle Logic
+        function toggleAuthMode() {
+            const loginForm = document.getElementById('loginForm');
+            const signupForm = document.getElementById('signupForm');
+            const authTitle = document.getElementById('authTitle');
+            const authSubtitle = document.getElementById('authSubtitle');
+            
+            document.querySelectorAll('.error-msg').forEach(el => el.classList.remove('show'));
+
+            if (loginForm.classList.contains('active')) {
+                loginForm.classList.remove('active');
+                signupForm.classList.add('active');
+                authTitle.textContent = 'Create Account';
+                authSubtitle.textContent = 'Join DSTV Premium Panel';
+            } else {
+                signupForm.classList.remove('active');
+                loginForm.classList.add('active');
+                authTitle.textContent = 'Welcome Back';
+                authSubtitle.textContent = 'Sign in to your DSTV account';
+            }
+        }
+
+        function toggleSidebar() { document.getElementById('sidebar').classList.toggle('active'); }
+
+        function switchSection(section) {
+            document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(d => d.classList.remove('active'));
+            document.getElementById(section + 'Section').classList.add('active');
+            event.currentTarget.classList.add('active');
+            if(window.innerWidth <= 768) toggleSidebar();
+        }
+
+        function showToast(type, title, message) {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.innerHTML = `<div><strong>${title}</strong><br><span style="font-size:12px;opacity:0.8">${message}</span></div><div style="margin-left:auto;cursor:pointer;" onclick="this.parentElement.remove()">×</div>`;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 4000);
+        }
+
+        function showLoading() { document.getElementById('loadingOverlay').classList.remove('hidden'); }
+        function hideLoading() { document.getElementById('loadingOverlay').classList.add('hidden'); }
+    </script>
+
+    <!-- Firebase Integration -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+        import { getDatabase, ref, get, set, push, update, onValue, query, orderByChild, equalTo } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+
+        const firebaseConfig = {
+  apiKey: "AIzaSyCVutWxvc4HFUEn3jiXCQcEfvq2LSZ5xiI",
+  authDomain: "smmm-70333.firebaseapp.com",
+  databaseURL: "https://smmm-70333-default-rtdb.firebaseio.com",
+  projectId: "smmm-70333",
+  storageBucket: "smmm-70333.firebasestorage.app",
+  messagingSenderId: "367851529429",
+  appId: "1:367851529429:web:acfcd2c0eb0ec337c66e5c"
+};
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getDatabase(app);
+
+        let globalServices = {}; 
+        let minDepositLimit = 1;
+        let isBanned = false; // Banned flag
+
+        // --- AUTH & PROFILE LIVE CHECK ---
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                try {
+                    const userRef = ref(db, 'users/' + user.uid);
+                    let uSnap = await get(userRef);
+                    if(!uSnap.exists()) { await new Promise(r => setTimeout(r, 1500)); uSnap = await get(userRef); }
+
+                    if(uSnap.exists()) {
+                        document.getElementById('authContainer').style.display = 'none';
+                        document.getElementById('dashboard').classList.add('active');
+                        
+                        // Live Update & Ban Check
+                        onValue(userRef, (snapshot) => {
+                            if(snapshot.exists()) {
+                                const data = snapshot.val();
+                                isBanned = data.status === 'banned';
+
+                                // Update UI Elements
+                                document.getElementById('userBalance').textContent = (data.balance || 0).toFixed(2);
+                                document.getElementById('profileNameDisplay').textContent = data.name;
+                                document.getElementById('profileEmailDisplay').textContent = user.email;
+                                document.getElementById('profileUidDisplay').textContent = user.uid;
+                                document.getElementById('profileBalanceDisplay').textContent = '₹' + (data.balance || 0).toFixed(2);
+                                document.getElementById('profileOrdersDisplay').textContent = data.totalOrders || 0;
+                                document.getElementById('profileDateDisplay').textContent = new Date(data.createdAt).toLocaleDateString();
+                                
+                                const statusDisp = document.getElementById('profileStatusDisplay');
+                                statusDisp.textContent = isBanned ? 'Banned' : 'Active';
+                                statusDisp.className = isBanned ? 'badge badge-canceled' : 'badge badge-completed';
+                                
+                                document.getElementById('bannedBanner').style.display = isBanned ? 'flex' : 'none';
+                                
+                                // Disable buttons if banned
+                                document.getElementById('orderSubmitBtn').disabled = isBanned;
+                                document.getElementById('depositSubmitBtn').disabled = isBanned;
+                            }
+                        });
+
+                        loadSettings(); loadCategories(); loadServices(); loadOrders(user.uid);
+                        hideLoading();
+                    } else { throw new Error("Account data missing"); }
+                } catch (error) {
+                    await signOut(auth);
+                    hideLoading(); showToast('error', 'Error', 'Failed to load profile.');
+                }
+            } else {
+                document.getElementById('dashboard').classList.remove('active');
+                document.getElementById('authContainer').style.display = 'flex';
+                hideLoading();
+            }
+        });
+
+        // --- AUTH FUNCTIONS ---
+        window.handleLogin = async function(e) {
+            e.preventDefault();
+            const btn = document.getElementById('loginBtn'); const err = document.getElementById('loginError');
+            btn.classList.add('loading'); err.classList.remove('show');
+            try { await signInWithEmailAndPassword(auth, document.getElementById('loginEmail').value, document.getElementById('loginPassword').value); } 
+            catch (error) { err.textContent = "Invalid email or password"; err.classList.add('show'); } 
+            finally { btn.classList.remove('loading'); }
+        };
+
+        window.handleSignup = async function(e) {
+            e.preventDefault();
+            const btn = document.getElementById('signupBtn'); const err = document.getElementById('signupError');
+            btn.classList.add('loading'); err.classList.remove('show');
+            try {
+                const cred = await createUserWithEmailAndPassword(auth, document.getElementById('signupEmail').value, document.getElementById('signupPassword').value);
+                await updateProfile(cred.user, { displayName: document.getElementById('signupName').value });
+                await set(ref(db, 'users/' + cred.user.uid), {
+                    name: document.getElementById('signupName').value, email: cred.user.email, balance: 0, status: 'active', createdAt: Date.now(), totalOrders: 0
+                });
+                showToast('success', 'Welcome!', 'Account created.');
+            } catch (error) { err.textContent = error.message; err.classList.add('show'); } 
+            finally { btn.classList.remove('loading'); }
+        };
+
+        window.handleLogout = async function() { showLoading(); await signOut(auth); window.location.reload(); };
+
+        // --- APP & DATA LOADING ---
+        async function loadSettings() {
+            onValue(ref(db, 'settings/general'), (snap) => {
+                if(snap.exists()){
+                    const s = snap.val();
+                    document.getElementById('depositQrImage').src = s.qrCodeUrl || 'https://via.placeholder.com/280x280?text=No+QR+Set';
+                    document.getElementById('supportTelegramLink').href = s.telegramLink || '#';
+                    minDepositLimit = s.minDeposit || 1;
+                    document.getElementById('displayMinDeposit').textContent = minDepositLimit;
+                }
+            });
+        }
+
+        async function loadCategories() {
+            onValue(ref(db, 'categories'), (snap) => {
+                let options = '<option value="">Select Category...</option>';
+                if(snap.exists()) { snap.forEach(c => { options += `<option value="${c.key}">${c.val().name}</option>`; }); } 
+                document.getElementById('orderCategory').innerHTML = options; document.getElementById('calcCategory').innerHTML = options;
+            });
+        }
+
+        async function loadServices() {
+            onValue(ref(db, 'services'), (snap) => {
+                globalServices = {};
+                if(snap.exists()){ snap.forEach(s => { globalServices[s.key] = { id: s.key, ...s.val() }; }); }
+            });
+        }
+
+        window.loadServicesForDropdown = function(dropdownId, categoryId) {
+            const dropdown = document.getElementById(dropdownId);
+            document.getElementById('packageDisplay').style.display = 'none'; document.getElementById('calcResult').style.display = 'none';
+            if(!categoryId) { dropdown.innerHTML = '<option value="">Select Category First</option>'; return; }
+            let options = '<option value="">Select Service...</option>'; let found = false;
+            Object.values(globalServices).forEach(srv => { if(srv.categoryId === categoryId) { options += `<option value="${srv.id}">${srv.name}</option>`; found = true; }});
+            dropdown.innerHTML = found ? options : '<option value="">No Services</option>';
+        };
+
+        // --- ORDER LOGIC ---
+        window.displayServiceDetails = function() {
+            const srvId = document.getElementById('orderService').value;
+            if(!srvId || !globalServices[srvId]) { document.getElementById('packageDisplay').style.display = 'none'; return; }
+            const srv = globalServices[srvId];
+            document.getElementById('pkgName').textContent = srv.name; document.getElementById('pkgPrice').textContent = srv.price;
+            document.getElementById('pkgDesc').textContent = srv.description || 'N/A';
+            document.getElementById('pkgMin').textContent = srv.min; document.getElementById('pkgMax').textContent = srv.max;
+            document.getElementById('packageDisplay').style.display = 'block'; document.getElementById('orderQuantity').value = ''; document.getElementById('totalCharge').textContent = '₹0.00';
+        };
+
+        window.calculateTotal = function() {
+            const srvId = document.getElementById('orderService').value; const qty = parseInt(document.getElementById('orderQuantity').value) || 0;
+            if(!srvId || !globalServices[srvId]) return;
+            document.getElementById('totalCharge').textContent = '₹' + ((qty / 1000) * globalServices[srvId].price).toFixed(2);
+        };
+
+        window.handleOrderSubmit = async function(e) {
+            e.preventDefault();
+            if(isBanned) { showToast('error', 'Action Blocked', 'Your account is banned.'); return; }
+            
+            const srvId = document.getElementById('orderService').value; const qty = parseInt(document.getElementById('orderQuantity').value);
+            if(!srvId || !globalServices[srvId]) return;
+            const srv = globalServices[srvId];
+            if(qty < srv.min || qty > srv.max) { showToast('error', 'Limit Error', `Qty must be ${srv.min} - ${srv.max}`); return; }
+
+            const total = (qty / 1000) * srv.price; const user = auth.currentUser;
+            const btn = document.getElementById('orderSubmitBtn'); btn.classList.add('loading');
+
+            try {
+                const userRef = ref(db, 'users/' + user.uid); const uSnap = await get(userRef); const currentBal = uSnap.val().balance || 0;
+                if(currentBal < total) { showToast('error', 'Insufficient Balance', `Need ₹${total.toFixed(2)}`); btn.classList.remove('loading'); return; }
+
+                await push(ref(db, 'orders'), { userId: user.uid, userEmail: user.email, categoryId: srv.categoryId, serviceId: srv.id, service: srv.name, link: document.getElementById('orderLink').value, quantity: qty, amount: total, status: 'pending', createdAt: Date.now() });
+                await update(userRef, { balance: currentBal - total, totalOrders: (uSnap.val().totalOrders || 0) + 1 });
+                
+                showToast('success', 'Order Placed!', 'Order placed successfully.');
+                e.target.reset(); document.getElementById('packageDisplay').style.display = 'none';
+            } catch (error) { showToast('error', 'Order Failed', error.message); } finally { btn.classList.remove('loading'); }
+        };
+
+        // --- CALCULATOR & DEPOSIT ---
+        window.updateCalculator = function() {
+            const srvId = document.getElementById('calcService').value; const qty = parseInt(document.getElementById('calcQuantity').value) || 0;
+            if(!srvId || qty <= 0) { document.getElementById('calcResult').style.display = 'none'; return; }
+            document.getElementById('calcTotal').textContent = '₹' + ((qty / 1000) * globalServices[srvId].price).toFixed(2); document.getElementById('calcResult').style.display = 'block';
+        };
+
+        window.handleDeposit = async function(e) {
+            e.preventDefault();
+            if(isBanned) { showToast('error', 'Action Blocked', 'Your account is banned.'); return; }
+            const amt = parseFloat(document.getElementById('depositAmount').value);
+            if(amt < minDepositLimit) { showToast('error', 'Invalid Amount', `Min deposit is ₹${minDepositLimit}`); return; }
+
+            const btn = document.getElementById('depositSubmitBtn'); btn.classList.add('loading');
+            try {
+                await push(ref(db, 'deposits'), { userId: auth.currentUser.uid, userEmail: auth.currentUser.email, utrId: document.getElementById('utrId').value, amount: amt, status: 'pending', createdAt: Date.now() });
+                showToast('success', 'Request Sent', 'Deposit request submitted.'); e.target.reset();
+            } catch (error) { showToast('error', 'Failed', error.message); } finally { btn.classList.remove('loading'); }
+        };
+
+        // --- ORDER HISTORY ---
+        function loadOrders(uid) {
+            onValue(query(ref(db, 'orders'), orderByChild('userId'), equalTo(uid)), (snap) => {
+                const tbody = document.getElementById('ordersTableBody'); tbody.innerHTML = '';
+                if(snap.exists()) {
+                    const ords = Object.entries(snap.val()).map(([id, o]) => ({id, ...o})).sort((a,b) => b.createdAt - a.createdAt);
+                    ords.forEach(o => { tbody.innerHTML += `<tr><td>#${o.id.slice(0,6)}</td><td>${o.service}</td><td><a href="${o.link}" target="_blank" style="color:var(--secondary);"><i class="fas fa-link"></i></a></td><td>${o.quantity}</td><td>₹${(o.amount||0).toFixed(2)}</td><td><span class="badge badge-${o.status}">${o.status}</span></td><td>${new Date(o.createdAt).toLocaleDateString()}</td></tr>`; });
+                } else { tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted)">No orders found.</td></tr>`; }
+            });
+        }
+    </script>
+</body>
+</html>
